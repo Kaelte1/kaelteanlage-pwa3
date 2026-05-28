@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline – Kreutzträger Dashboard</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#242e51">
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--blue:#242e51;--cyan:#0093be}
+    body{
+      font-family:'Segoe UI',Arial,sans-serif;
+      background:linear-gradient(135deg,var(--blue) 0%,#0f1629 100%);
+      min-height:100vh;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;
+      padding:24px;color:#fff;
+    }
+    .wrap{text-align:center;max-width:400px;width:100%}
+    .logo{font-size:1.3rem;font-weight:800;color:#fff;margin-bottom:4px}
+    .logo span{color:var(--cyan)}
+    .icon{font-size:5rem;margin:28px 0 20px;display:block;animation:spin 8s linear infinite}
+    @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    h1{font-size:1.6rem;font-weight:800;margin-bottom:12px}
+    p{font-size:1rem;color:rgba(255,255,255,.72);line-height:1.6;margin-bottom:28px}
+    .box{
+      background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+      border-radius:14px;padding:20px;margin-bottom:28px;
+    }
+    .row{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:.9rem;
+    }
+    .row:last-child{border-bottom:none}
+    .lbl{color:rgba(255,255,255,.6)}
+    .val{font-weight:700}
+    .ok{color:#27ae60}.warn{color:#f59e0b}
+    .btn{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:13px 26px;border-radius:50px;border:none;
+      font-size:.95rem;font-weight:700;cursor:pointer;
+      transition:all .2s;text-decoration:none;margin:5px;
+    }
+    .btn-p{background:var(--cyan);color:#fff;box-shadow:0 4px 16px rgba(0,147,190,.4)}
+    .btn-p:hover{background:#0077a0;transform:translateY(-2px)}
+    .btn-o{background:rgba(255,255,255,.1);color:#fff;border:2px solid rgba(255,255,255,.3)}
+    .btn-o:hover{background:rgba(255,255,255,.2)}
+    .pulse{
+      display:inline-block;width:9px;height:9px;
+      background:#f59e0b;border-radius:50%;
+      animation:p 1.5s infinite;margin-right:6px;
+    }
+    @keyframes p{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+    #status-msg{margin-top:16px;font-size:.85rem;color:rgba(255,255,255,.5)}
+    .footer{margin-top:36px;font-size:.75rem;color:rgba(255,255,255,.3)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="logo">Kreutzträger <span>Kältetechnik</span></div>
+    <span class="icon">❄️</span>
+    <h1>Keine Verbindung</h1>
+    <p>Das Dashboard ist momentan offline.<br>Bitte prüfen Sie Ihre Internetverbindung.</p>
+
+    <div class="box">
+      <div class="row">
+        <span class="lbl">🌐 Internetverbindung</span>
+        <span class="val warn" id="netSt">Prüfe...</span>
+      </div>
+      <div class="row">
+        <span class="lbl">📱 App-Cache</span>
+        <span class="val ok">Verfügbar</span>
+      </div>
+      <div class="row">
+        <span class="lbl">🏭 Anlage</span>
+        <span class="val warn">Bremen Werk 1</span>
+      </div>
+      <div class="row">
+        <span class="lbl">⏱️ Letzte Verbindung</span>
+        <span class="val" id="lastOn">–</span>
+      </div>
+    </div>
+
+    <div>
+      <button class="btn btn-p" onclick="tryReconnect()">🔄 Erneut versuchen</button>
+      <a class="btn btn-o" href="./index.html">📊 Demo-Modus</a>
+    </div>
+
+    <div id="status-msg"><span class="pulse"></span>Warte auf Verbindung...</div>
+
+    <div class="footer">
+      Kreutzträger Kältetechnik GmbH &amp; Co. KG<br>
+      +49 421 43867-0 · firma@kreutztraeger.de
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'kt_last_online';
+    const netEl = document.getElementById('netSt');
+    const lastEl = document.getElementById('lastOn');
+    const msgEl = document.getElementById('status-msg');
+
+    function updateLast() {
+      const s = localStorage.getItem(KEY);
+      if (s) {
+        const d = new Date(parseInt(s));
+        lastEl.textContent = d.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      } else { lastEl.textContent = 'Unbekannt'; }
+    }
+
+    function checkConn() {
+      if (navigator.onLine) {
+        netEl.textContent = 'Verbunden ✓';
+        netEl.className = 'val ok';
+        localStorage.setItem(KEY, Date.now().toString());
+        setTimeout(() => { window.location.href = './index.html'; }, 1200);
+      } else {
+        netEl.textContent = 'Offline';
+        netEl.className = 'val warn';
+      }
+    }
+
+    function tryReconnect() {
+      msgEl.innerHTML = '<span class="pulse"></span>Verbindung wird geprüft...';
+      fetch('./manifest.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(() => { window.location.href = './index.html'; })
+        .catch(() => {
+          msgEl.innerHTML = '<span class="pulse"></span>Noch offline – bitte warten...';
+        });
+    }
+
+    window.addEventListener('online', () => { checkConn(); localStorage.setItem(KEY, Date.now().toString()); });
+    window.addEventListener('offline', checkConn);
+    updateLast();
+    checkConn();
+    setInterval(checkConn, 5000);
+  </script>
+</body>
+</html>
